@@ -1,17 +1,15 @@
-import { renderFilePreview } from './file-preview.js?v=20261102-life-1';
-import { initReviewFlow } from './review-flow.js';
-import { icon } from './icons.js';
+import { createSheet } from './sheet.js';
 import { initVideoDemos } from './video.js';
 import { readBatch, validateBatch, exportRecords, exportIssues } from './validator.js';
 import { errorSample, validSample } from './sample.js';
-import { initTutorial } from './tutorial.js?v=20261030-icons-1';
+import { initTutorial } from './tutorial.js';
 import { initWorkspace } from './workspace.js';
+import { play, setupSound } from './sound.js';
 initWorkspace();
 initVideoDemos();
 initTutorial();
-const reviewFlow = initReviewFlow();
-let initialBatch = true;
 const $ = (selector) => document.querySelector(selector);
+setupSound($('#sound'));
 const escape = (value) =>
   String(value).replace(
     /[&<>"']/g,
@@ -21,242 +19,137 @@ let schema,
   rows = [],
   report,
   filter = 'all',
-  page = 1,
   history = [],
   editIndex,
   origin;
-const PAGE_SIZE = 8;
+const sheet = createSheet($('#file-preview'), {
+  onEdit(row, field, value) {
+    const before = report.summary.errors;
+    history.push(structuredClone(rows));
+    if (history.length > 20) history.shift();
+    rows[row - 2] = { ...rows[row - 2], [field]: value };
+    updateReport();
+    play(report.summary.errors < before ? 'pen' : 'tick');
+    if (before && !report.summary.errors) toast('No quedó ningún error. Ya la podés descargar.');
+  },
+  onOpen: (row) => editRow(row),
+  onPick: (row, field) => mark(row, field),
+});
 // El perfil llega por HTTP. Ninguna acción de datos debe adelantarse a esa carga.
 const controls = [...document.querySelectorAll('button,input')].filter(
   (control) => !control.closest('#tutorial-dialog') && control.id !== 'open-tutorial',
 );
 controls.forEach((control) => (control.disabled = true));
-$('#file-label').textContent = 'Cargando perfil de validación…';
 function toast(message) {
   $('#toast').textContent = message;
   $('#toast').classList.add('visible');
   clearTimeout(toast.timer);
   toast.timer = setTimeout(() => $('#toast').classList.remove('visible'), 4500);
 }
-function updateReport() {
+function updateReport(reset) {
   report = validateBatch(rows, schema, $('#normalize').checked);
+  sheet.draw(rows, schema, report.issues, reset);
   render();
 }
 function loadText(text, name) {
-  const next = readBatch(text, schema);
-  rows = next;
+  rows = readBatch(text, schema);
   history = [];
-  page = 1;
   filter = 'all';
   $('#search').value = '';
-  $('#file-label').textContent = `${name} · ${rows.length} filas`;
-  updateReport();
-  if (!initialBatch) reviewFlow.show('review');
-  initialBatch = false;
+  $('#file-label').textContent = `${name}, ${rows.length} filas`;
+  updateReport(true);
 }
+// Cada tipo de problema tiene su resaltador
+const kind = (issue) =>
+  issue.severity === 'warning' ? 'look' : issue.code === 'REQUIRED' ? 'missing' : issue.code === 'DUPLICATE' ? 'repeated' : 'format';
+const label = (issue) =>
+  issue.field
+    .split('+')
+    .map((key) => schema.fields.find((field) => field.key === key)?.label || key)
+    .join(' y ');
 function filteredIssues() {
   const needle = $('#search').value.trim().toLocaleLowerCase('es');
   return report.issues.filter(
     (issue) =>
-      (filter === 'all' || issue.severity === filter) &&
+      (filter === 'all' || kind(issue) === filter) &&
       (!needle ||
-        `${issue.field} ${issue.value} ${issue.code} ${issue.message} ${issue.row}`
+        `${label(issue)} ${issue.value} ${issue.message} ${issue.row} ${rows[issue.row - 2]?.material}`
           .toLocaleLowerCase('es')
           .includes(needle)),
   );
 }
-function render() {
-  renderFilePreview(
-    document.querySelector('#file-preview'),
-    rows,
-    schema,
-    document.querySelector('#file-label').textContent,
-    { issues: report.issues, onReview: (rowNumber) => editRow(rowNumber, false, true) },
+function mark(row, field) {
+  document.querySelectorAll('#issues button').forEach((button) =>
+    button.toggleAttribute('data-current', Number(button.dataset.row) === row && button.dataset.field.split('+').includes(field)),
   );
+}
+function render() {
   const { summary } = report;
-  const score = summary.rows ? Math.round((summary.accepted / summary.rows) * 100) : 0;
-  $('#score').textContent = score + '%';
-  $('#score-bar').style.width = score + '%';
-  $('#score-description').textContent =
-    `${summary.accepted} de ${summary.rows} filas no tienen errores bloqueantes.`;
-  $('#accepted').textContent = summary.accepted;
-  $('#rejected').textContent = summary.rejected;
-  $('#warnings').textContent = summary.warnings;
-  $('#all-count').textContent = report.issues.length;
+  const errors = new Set(report.issues.filter((issue) => issue.severity === 'error').map((issue) => issue.row));
+  const warnings = new Set(report.issues.map((issue) => issue.row));
+  $('#results-title').innerHTML = errors.size
+    ? `<b>${errors.size}</b> ${errors.size === 1 ? 'fila' : 'filas'} para corregir`
+    : 'Está todo bien. Ya la podés descargar';
+  $('#summary').textContent = errors.size
+    ? summary.accepted === 1 ? 'La otra está bien.' : `Las otras ${summary.accepted} están bien.`
+    : `Revisamos ${summary.rows} filas y no encontramos errores.`;
+  $('#batch-visual').innerHTML = rows
+    .slice(0, 120)
+    .map((_, index) => `<i class="${errors.has(index + 2) ? 'bad' : warnings.has(index + 2) ? 'look' : ''}"></i>`)
+    .join('');
   $('#undo').disabled = !history.length;
   $('#export-accepted').disabled = !summary.accepted;
+  $('#export-accepted').textContent = `Descargar ${summary.accepted} ${summary.accepted === 1 ? 'fila' : 'filas'}`;
   $('#export-issues').disabled = !report.issues.length;
   document
     .querySelectorAll('[data-filter]')
-    .forEach((button) =>
-      button.setAttribute('aria-pressed', String(button.dataset.filter === filter)),
-    );
+    .forEach((button) => {
+      const name = button.dataset.filter;
+      button.setAttribute('aria-pressed', String(name === filter));
+      button.querySelector('[data-total]').textContent = report.issues.filter((issue) => name === 'all' || kind(issue) === name).length;
+    });
   const list = filteredIssues();
-  const pages = Math.max(1, Math.ceil(list.length / PAGE_SIZE));
-  page = Math.min(page, pages);
   $('#issues').innerHTML = list
-    .slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
+    .slice(0, 200)
     .map(
       (issue) =>
-        `<tr><td>${issue.row}</td><td>${escape(issue.field)}<small>${escape(issue.code)}</small></td><td><span class="bad-value" title="${escape(issue.value)}">${issue.value ? escape(issue.value) : '— vacío —'}</span></td><td class="issue-description">${escape(issue.message)}</td><td><span class="badge ${issue.severity}">${issue.severity === 'error' ? 'Error' : 'Advertencia'}</span></td><td><button class="edit-row" data-row="${issue.row}" aria-label="Revisar fila ${issue.row}, ${escape(issue.field)}">${icon('arrow-up-right')}</button></td></tr>`,
+        `<li><button type="button" class="${kind(issue)}" data-row="${issue.row}" data-field="${escape(issue.field)}"><b>${issue.row}</b><span><strong>${escape(label(issue))}</strong>${escape(issue.message)}</span></button></li>`,
     )
     .join('');
   $('#empty').hidden = !!list.length;
-  $('#empty-title').textContent = report.issues.length
-    ? 'Sin coincidencias'
-    : 'El lote está listo para continuar.';
+  $('#empty-title').textContent = report.issues.length ? 'No encontramos nada' : 'Sin errores';
   $('#empty-text').textContent = report.issues.length
-    ? 'Cambiá el filtro o la búsqueda.'
-    : 'No se encontraron incidencias con el perfil actual. El sistema destino puede aplicar otras reglas.';
-  $('#page-label').textContent = list.length
-    ? `${(page - 1) * PAGE_SIZE + 1}–${Math.min(page * PAGE_SIZE, list.length)} de ${list.length} incidencias`
-    : '0 incidencias';
-  $('#previous').disabled = page === 1;
-  $('#next').disabled = page === pages;
-  renderOverview();
-  reviewFlow.update(report, $('#file-label').textContent);
+    ? 'Probá con otro color o buscá otra cosa.'
+    : 'Ojo: el sistema donde la cargues puede pedir otras cosas.';
 }
-function priorityIssue() {
-  return (
-    report?.issues.find((issue) => issue.code === 'DUPLICATE') ||
-    report?.issues.find((issue) => issue.code === 'REQUIRED') ||
-    report?.issues.find((issue) => issue.code === 'PRICE') ||
-    report?.issues.find((issue) => issue.severity === 'error') ||
-    report?.issues[0]
-  );
-}
-function renderOverview() {
-  const errors = new Set(
-    report.issues.filter((issue) => issue.severity === 'error').map((issue) => issue.row),
-  );
-  const warnings = new Set(
-    report.issues
-      .filter((issue) => issue.severity === 'warning' && !errors.has(issue.row))
-      .map((issue) => issue.row),
-  );
-  const ready = rows.length - errors.size - warnings.size;
-  $('#batch-caption').textContent =
-    `${rows.length} filas · ${report.summary.accepted} sin errores bloqueantes`;
-  $('#batch-visual').setAttribute(
-    'aria-label',
-    `${rows.length} filas: ${ready} sin incidencias, ${warnings.size} con advertencias y ${errors.size} por corregir.`,
-  );
-  const limit = Math.min(rows.length, 48);
-  $('#batch-visual').setAttribute('role', 'group');
-  $('#batch-visual').setAttribute(
-    'aria-label',
-    `Abrir una fila del archivo. ${rows.length} filas en total.`,
-  );
-  $('#batch-visual').innerHTML = Array.from({ length: limit }, (_, index) => {
-    const row = index + 2;
-    const state = errors.has(row) ? 'blocked' : warnings.has(row) ? 'caution' : 'ready';
-    const label =
-      state === 'blocked'
-        ? 'con errores'
-        : state === 'caution'
-          ? 'con advertencias'
-          : 'sin incidencias';
-    return `<button type="button" class="batch-row batch-${state}" data-row="${row}" aria-label="Abrir fila ${row}, ${label}"><span>${String(row).padStart(2, '0')}</span><i aria-hidden="true">${state === 'blocked' ? '!' : state === 'caution' ? '·' : '✓'}</i></button>`;
-  }).join('');
-  $('#batch-map-note').textContent =
-    rows.length > limit
-      ? `Se muestran las primeras ${limit} filas de ${rows.length}. La tabla inferior contiene todas las incidencias.`
-      : 'Elegí una fila para consultar o corregir sus datos.';
-  const duplicateRows = new Set(
-    report.issues.filter((issue) => issue.code === 'DUPLICATE').map((issue) => issue.row),
-  ).size;
-  const missing = report.issues.filter((issue) => issue.code === 'REQUIRED').length;
-  const values = report.issues.filter(
-    (issue) => issue.severity === 'error' && !['DUPLICATE', 'REQUIRED'].includes(issue.code),
-  ).length;
-  $('#finding-duplicates').textContent =
-    `${duplicateRows} ${duplicateRows === 1 ? 'fila' : 'filas'}`;
-  $('#finding-missing').textContent = `${missing} ${missing === 1 ? 'campo' : 'campos'}`;
-  $('#finding-values').textContent = `${values} ${values === 1 ? 'incidencia' : 'incidencias'}`;
-  const priority = priorityIssue();
-  $('#priority-message').textContent = duplicateRows
-    ? `Hay ${duplicateRows} filas con una clave repetida. Comparalas con tu planilla: Lote marca todas sus apariciones.`
-    : missing
-      ? 'Completá los campos obligatorios vacíos con los datos de tu fuente.'
-      : report.summary.errors
-        ? 'Empezá por los valores fuera de regla. La ayuda de cada campo te dice qué revisar.'
-        : report.summary.warnings
-          ? 'Las filas pueden exportarse. Revisá las advertencias antes de usar el resultado.'
-          : 'No hay incidencias con este perfil. Ya podés descargar las filas revisadas.';
-  $('#review-priority').disabled = !priority;
-  $('#review-priority').innerHTML = priority
-    ? `${priority.severity === 'warning' ? 'Ver advertencias' : 'Revisar primero'} ${icon('arrow-down-right')}`
-    : `Revisión sin incidencias ${icon('check')}`;
-}
-$('#review-priority').addEventListener('click', () => {
-  const issue = priorityIssue();
-  if (!issue) return;
-  filter = issue.severity;
-  page = 1;
-  $('#search').value = issue.code;
-  render();
-  $('.issue-toolbar').scrollIntoView({
-    behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
-    block: 'start',
-  });
-  $('#search').focus({ preventScroll: true });
+$('#issues').addEventListener('click', (event) => {
+  const button = event.target.closest('[data-row]');
+  if (!button) return;
+  play('tick');
+  sheet.focus(Number(button.dataset.row), button.dataset.field.split('+')[0]);
 });
 function openDialog(dialog) {
   origin = document.activeElement;
   dialog.showModal();
-  document.documentElement.style.overflow = 'hidden';
 }
 function closeDialog(dialog) {
   dialog.close();
 }
 for (const dialog of document.querySelectorAll('dialog:not(#tutorial-dialog)')) {
   dialog.addEventListener('close', () => {
-    document.documentElement.style.overflow = '';
-    if (origin?.isConnected) {
-      origin.focus({ preventScroll: true });
-      return;
-    }
-    const previewButton =
-      dialog.id === 'editor' && previewOrigin
-        ? document.querySelector(`#file-preview button[data-preview-row="${previewOrigin}"]`)
-        : null;
-    if (previewButton) {
-      previewButton.focus({ preventScroll: true });
-      return;
-    }
-    const sameRow =
-      dialog.id === 'editor'
-        ? document.querySelector(`#issues button[data-row="${editIndex + 2}"]`)
-        : null;
-    const mapButton =
-      dialog.id === 'editor' && mapOrigin
-        ? document.querySelector(`#batch-visual button[data-row="${mapOrigin}"]`)
-        : null;
-    if (mapButton) mapButton.focus({ preventScroll: true });
-    else if (sameRow) sameRow.focus({ preventScroll: true });
-    else $('#results-title').focus();
+    const row = dialog.id === 'editor' && $(`#file-preview [data-open-row="${editIndex + 2}"]`);
+    (row || (origin?.isConnected && origin) || $('#results-title')).focus({ preventScroll: true });
   });
   dialog.addEventListener('click', (event) => {
-    if (event.target === dialog) {
-      const r = dialog.getBoundingClientRect();
-      if (
-        event.clientX < r.left ||
-        event.clientX > r.right ||
-        event.clientY < r.top ||
-        event.clientY > r.bottom
-      )
-        dialog.close();
-    }
+    if (event.target !== dialog) return;
+    const r = dialog.getBoundingClientRect();
+    if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) dialog.close();
   });
 }
-let mapOrigin = null;
-let previewOrigin = null;
-function editRow(rowNumber, fromMap = false, fromPreview = false) {
+function editRow(rowNumber) {
   if (!Number.isInteger(rowNumber) || rowNumber < 2 || rowNumber >= rows.length + 2) return;
-  mapOrigin = fromMap ? rowNumber : null;
-  previewOrigin = fromPreview ? rowNumber : null;
   editIndex = rowNumber - 2;
-  $('#editor-title').textContent = `Revisar fila ${editIndex + 2}`;
+  $('#editor-title').textContent = `Fila ${rowNumber}`;
   $('#editor-fields').innerHTML =
     '<div class="field-group">' +
     schema.fields
@@ -268,13 +161,17 @@ function editRow(rowNumber, fromMap = false, fromPreview = false) {
     '</div>';
   openDialog($('#editor'));
 }
-$('#issues').addEventListener('click', (event) => {
-  const button = event.target.closest('[data-row]');
-  if (button) editRow(Number(button.dataset.row));
+const menu = $('.menu');
+menu.addEventListener('click', (event) => {
+  if (event.target.closest('button:not(#sound), a')) menu.open = false;
 });
-$('#batch-visual').addEventListener('click', (event) => {
-  const button = event.target.closest('[data-row]');
-  if (button) editRow(Number(button.dataset.row), true);
+document.addEventListener('click', (event) => {
+  if (!menu.contains(event.target)) menu.open = false;
+});
+menu.addEventListener('keydown', (event) => {
+  if (event.key !== 'Escape' || !menu.open) return;
+  menu.open = false;
+  menu.querySelector('summary').focus();
 });
 
 $('#editor-form').addEventListener('submit', (event) => {
@@ -286,7 +183,8 @@ $('#editor-form').addEventListener('submit', (event) => {
   );
   updateReport();
   closeDialog($('#editor'));
-  toast('Fila actualizada. Se revisó el lote completo, incluidas sus claves duplicadas.');
+  play('pen');
+  toast('Listo, fila guardada.');
 });
 $('#undo').addEventListener('click', () => {
   if (history.length) {
@@ -301,31 +199,20 @@ $('#cancel-edit').addEventListener('click', () => closeDialog($('#editor')));
 $('#show-rules').addEventListener('click', () => openDialog($('#rules-dialog')));
 $('#close-rules').addEventListener('click', () => closeDialog($('#rules-dialog')));
 $('#normalize').addEventListener('change', () => {
-  page = 1;
   updateReport();
   toast(
     $('#normalize').checked
-      ? 'Normalización activada. Los cambios se identifican como advertencias.'
-      : 'Normalización desactivada. Se revisan los valores de origen.',
+      ? 'Listo. Te marqué lo que cambió para que lo revises.'
+      : 'Ahora se revisa tal como vino.',
   );
 });
 document.querySelectorAll('[data-filter]').forEach((button) =>
   button.addEventListener('click', () => {
     filter = button.dataset.filter;
-    page = 1;
-    render();
+      render();
   }),
 );
 $('#search').addEventListener('input', () => {
-  page = 1;
-  render();
-});
-$('#previous').addEventListener('click', () => {
-  page--;
-  render();
-});
-$('#next').addEventListener('click', () => {
-  page++;
   render();
 });
 $('#sample-errors').addEventListener('click', () => {
@@ -356,14 +243,17 @@ $('#file').addEventListener('change', async (event) => {
   await importFile(event.target.files[0]);
   event.target.value = '';
 });
-$('#drop-zone').addEventListener('dragover', (event) => {
+// Se puede soltar un archivo en cualquier parte de la pantalla
+addEventListener('dragover', (event) => {
   event.preventDefault();
-  $('#drop-zone').classList.add('dragging');
+  document.body.classList.add('dragging');
 });
-$('#drop-zone').addEventListener('dragleave', () => $('#drop-zone').classList.remove('dragging'));
-$('#drop-zone').addEventListener('drop', async (event) => {
+addEventListener('dragleave', (event) => {
+  if (!event.relatedTarget) document.body.classList.remove('dragging');
+});
+addEventListener('drop', async (event) => {
   event.preventDefault();
-  $('#drop-zone').classList.remove('dragging');
+  document.body.classList.remove('dragging');
   await importFile(event.dataTransfer.files[0]);
 });
 function download(contents, name, type = 'text/csv;charset=utf-8') {
@@ -412,6 +302,5 @@ try {
 } catch (error) {
   toast(error.message);
   $('#results-title').textContent = 'No se pudo iniciar la revisión';
-  reviewFlow.show('review', false);
   controls.forEach((control) => (control.disabled = true));
 }

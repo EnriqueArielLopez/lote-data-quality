@@ -62,7 +62,7 @@ export function validateBatch(rows, schema, normalize = false) {
           severity: 'error',
           code: 'DUPLICATE',
           value: schema.unique.map((field) => records[index][field]).join(' / '),
-          message: 'La combinación material + centro se repite en el lote.',
+          message: 'Este material ya está cargado para el mismo centro.',
         });
   issues.sort(
     (a, b) => a.row - b.row || a.field.localeCompare(b.field) || a.code.localeCompare(b.code),
