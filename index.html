@@ -8,459 +8,60 @@
       http-equiv="Content-Security-Policy"
       content="base-uri 'none'; object-src 'none'; form-action 'none'; script-src-attr 'none'"
     />
-    <meta name="theme-color" content="#141721" />
-    <title>Lote | Revisá tus datos antes de cargarlos</title>
+    <meta name="theme-color" content="#ffe600" />
+    <title>Lote, revisá tus datos antes de cargarlos</title>
     <meta
       name="description"
       content="Revisá un CSV de materiales, corregí las incidencias por fila y exportá los datos válidos. Una herramienta de demostración de Ariel López."
     />
     <link rel="icon" href="assets/brand-mark.svg" type="image/svg+xml" />
-    <link rel="preload" href="assets/ibm-plex-sans.ttf" as="font" type="font/ttf" crossorigin />
-    <link rel="stylesheet" href="style.css?v=20261102-photo-1" />
-    <link rel="stylesheet" href="tutorial.css?v=20261102-photo-1" />
-    <script type="module" src="src/app.js?v=20261102-photo-1"></script>
-    <link rel="stylesheet" href="video.css?v=20261102-photo-1" />
-    <link rel="stylesheet" href="interface.css?v=20261102-photo-1" />
-    <link rel="stylesheet" href="cover.css?v=20261102-photo-1" />
+    <link rel="preload" href="assets/onest.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="lote.css" />
+    <link rel="stylesheet" href="tutorial.css" />
+    <script type="module" src="src/app.js"></script>
   </head>
   <body>
     <a class="skip" href="#main">Saltar al contenido</a>
-    <header>
-      <a class="brand" href="./" aria-label="Lote, inicio">
-        <img class="brand-icon" src="assets/brand-mark.svg" width="36" height="36" alt="" />
-        <span>lote<span class="brand-dot">.</span></span>
-        <span class="brand-sub">REVISIÓN DE DATOS</span>
-      </a>
-      <nav aria-label="Enlaces del proyecto">
-        <a
-          class="portfolio-return"
-          href="https://ariel-lopez-portfolio.chalkycove20.chatgpt.site/#proyecto-lote"
-          ><svg
-            class="icon"
-            width="18"
-            height="18"
-            viewBox="0 0 24 24"
-            aria-hidden="true"
-            focusable="false"
-          >
-            <use href="assets/icons.svg#arrow-left"></use>
-          </svg>
-          Portfolio</a
-        ><span>Una herramienta de Ariel López</span
-        ><a
-          href="https://github.com/EnriqueArielLopez/lote-data-quality"
-          target="_blank"
-          rel="noopener"
-          >Código y guía
-          <span aria-hidden="true"
-            ><svg
-              class="icon"
-              width="18"
-              height="18"
-              viewBox="0 0 24 24"
-              aria-hidden="true"
-              focusable="false"
-            >
-              <use href="assets/icons.svg#arrow-up-right"></use></svg></span
-        ></a>
-      </nav>
+    <header class="bar">
+      <a class="brand" href="./">Lote</a>
+      <p id="file-label">Cargando…</p>
+      <label class="open" id="drop-zone">Abrir CSV<input id="file" type="file" accept=".csv,text/csv" aria-label="Elegir un archivo CSV para revisar" /></label>
+      <button id="undo" type="button" disabled>Deshacer</button>
+      <label class="check"><input type="checkbox" id="normalize" /> Arreglar espacios y mayúsculas</label>
+      <details class="menu">
+        <summary>Más</summary>
+        <div>
+          <button id="open-tutorial" type="button">Ver cómo funciona</button>
+          <button id="show-rules" type="button">Ver las reglas</button>
+          <button id="sample-errors" type="button">Abrir ejemplo con errores</button>
+          <button id="sample-valid" type="button">Abrir ejemplo sin errores</button>
+          <a href="examples/materiales-validos.csv" download>Descargar planilla de ejemplo</a>
+          <button id="export-issues" type="button">Descargar lista de errores</button>
+          <button id="export-json" type="button">Descargar informe JSON</button>
+          <button id="sound" type="button">Sonido</button>
+          <a href="https://github.com/EnriqueArielLopez/lote-data-quality">Código en GitHub</a>
+          <a class="portfolio-return" href="https://enriqueariellopez.github.io/#proyectos">Portfolio de Ariel López</a>
+        </div>
+      </details>
+      <button id="export-accepted" class="button primary" type="button">Descargar</button>
     </header>
     <main id="main">
-      <div class="intro" data-brand-stage>
-        <img
-          class="network-photo"
-          src="assets/network-1600.webp"
-          srcset="assets/network-800.webp 800w, assets/network-1600.webp 1600w"
-          sizes="(max-width: 680px) 100vw, 65vw"
-          width="1600"
-          height="898"
-          alt=""
-          decoding="async"
-        />
-        <div class="intro-copy">
-          <p class="eyebrow"><span></span> CONTROL DE CALIDAD / ARCHIVOS CSV</p>
-          <h1>Antes de cargar,<br /><span>revisá.</span></h1>
-          <p class="intro-explanation">
-            Revisá duplicados, campos vacíos y precios inválidos antes de la próxima carga. Corregí
-            cada fila y descargá los datos válidos.
-          </p>
-          <div class="intro-actions">
-            <a class="review-enter" href="#upload-title"
-              >Revisar un archivo <span aria-hidden="true">↘</span></a
-            >
-            <button id="open-tutorial" class="button primary tutorial-trigger" type="button">
-              <span class="play-symbol" aria-hidden="true"
-                ><svg
-                  class="icon"
-                  width="18"
-                  height="18"
-                  viewBox="0 0 24 24"
-                  aria-hidden="true"
-                  focusable="false"
-                >
-                  <use href="assets/icons.svg#play"></use></svg
-              ></span>
-              Ver cómo funciona <span class="tutorial-duration">6 pasos</span></button
-            ><a href="#results-title" class="intro-example"
-              >Explorar la revisión de ejemplo
-              <span aria-hidden="true"
-                ><svg
-                  class="icon"
-                  width="18"
-                  height="18"
-                  viewBox="0 0 24 24"
-                  aria-hidden="true"
-                  focusable="false"
-                >
-                  <use href="assets/icons.svg#arrow-down"></use></svg></span
-            ></a>
-          </div>
-          <p class="format-note">
-            Exportá tu planilla como <strong>CSV</strong>. Lote no abre XLSX ni carga datos en SAP.
-          </p>
-        </div>
-        <div class="format-card" aria-label="Formato admitido">
-          <strong>CSV</strong><span>8 columnas · UTF-8</span><small>Hasta 5.000 filas</small>
-        </div>
+      <div class="review-head">
+        <h1 id="results-title" tabindex="-1">Revisando…</h1>
+        <p id="summary" role="status" aria-live="polite"></p>
+        <div class="tally" id="batch-visual" aria-hidden="true"></div>
       </div>
-      <div class="review-workspace">
-        <section class="upload-panel" aria-labelledby="upload-title">
-          <div class="step-heading">
-            <span class="step">01</span>
-            <div>
-              <h2 id="upload-title">Tu archivo de entrada</h2>
-              <p>Exportado de una planilla · formato CSV</p>
-              <button id="show-rules" class="file-rules" type="button">Reglas del archivo ↗</button>
-            </div>
-          </div>
-          <div class="upload-grid">
-            <label class="file-zone" id="drop-zone"
-              ><span class="csv-emblem" aria-hidden="true"
-                ><b>CSV</b><i></i><i></i><i></i><i></i></span
-              ><svg class="upload-icon" viewBox="0 0 64 64" fill="none" aria-hidden="true">
-                <path
-                  d="M10 20a5 5 0 0 1 5-5h14l6 6h14a5 5 0 0 1 5 5v23a5 5 0 0 1-5 5H15a5 5 0 0 1-5-5Z"
-                />
-                <path d="M32 44V29m-6 6 6-6 6 6" /></svg
-              ><strong>Elegir archivo CSV</strong><span>También podés arrastrarlo acá</span
-              ><small>Hasta 2 MB · 5.000 filas · no XLSX</small
-              ><input
-                id="file"
-                type="file"
-                accept=".csv,text/csv"
-                aria-label="Elegir un archivo CSV para revisar"
-            /></label>
-            <div class="sample-box">
-              <span class="eyebrow">PRIMERA VEZ POR ACÁ</span>
-              <p>
-                Explorá sin preparar nada. El ejemplo incluye errores para que pruebes cómo
-                corregirlos.
-              </p>
-              <div>
-                <button class="button primary" id="sample-errors">
-                  Abrir ejemplo con errores
-                  <span aria-hidden="true"
-                    ><svg
-                      class="icon"
-                      width="18"
-                      height="18"
-                      viewBox="0 0 24 24"
-                      aria-hidden="true"
-                      focusable="false"
-                    >
-                      <use href="assets/icons.svg#arrow-right"></use></svg
-                  ></span></button
-                ><button class="button" id="sample-valid">Abrir ejemplo válido</button>
-              </div>
-              <a href="examples/materiales-validos.csv" download
-                >Descargar plantilla CSV
-                <span aria-hidden="true"
-                  ><svg
-                    class="icon"
-                    width="18"
-                    height="18"
-                    viewBox="0 0 24 24"
-                    aria-hidden="true"
-                    focusable="false"
-                  >
-                    <use href="assets/icons.svg#arrow-down"></use></svg></span
-              ></a>
-            </div>
-          </div>
-          <aside
-            class="data-preview"
-            id="file-preview"
-            aria-label="Vista previa del archivo"
-          ></aside>
-          <p class="local-note">
-            <span aria-hidden="true">⌁</span> El archivo se revisa en tu navegador.<br />No se sube
-            a un servidor.
-          </p>
-        </section>
-        <section class="results-panel" aria-labelledby="results-title">
-          <div class="result-heading">
-            <div class="step-heading">
-              <span class="step">02</span>
-              <div>
-                <h2 id="results-title" tabindex="-1">Qué encontró Lote</h2>
-                <p id="file-label">Cargando perfil de validación…</p>
-              </div>
-            </div>
-            <div class="normalize">
-              <label
-                ><input type="checkbox" id="normalize" /> Normalizar espacios y mayúsculas</label
-              ><button id="undo" class="quiet" disabled>
-                <svg
-                  class="icon"
-                  width="18"
-                  height="18"
-                  viewBox="0 0 24 24"
-                  aria-hidden="true"
-                  focusable="false"
-                >
-                  <use href="assets/icons.svg#undo"></use>
-                </svg>
-                Deshacer corrección
-              </button>
-            </div>
-          </div>
-          <div class="batch-overview">
-            <div class="batch-caption">
-              <span>Una vista de tu archivo</span
-              ><span id="batch-caption">Preparando revisión…</span>
-            </div>
-            <div
-              id="batch-visual"
-              class="batch-visual"
-              role="group"
-              aria-label="Estado de las filas del archivo"
-            ></div>
-            <p class="batch-map-note" id="batch-map-note"></p>
-            <div class="batch-legend">
-              <span><i class="batch-ready"></i>Sin incidencias</span
-              ><span><i class="batch-caution"></i>Con advertencias</span
-              ><span><i class="batch-blocked"></i>Por corregir</span>
-            </div>
-            <p class="batch-help">
-              Las filas sin incidencias (verdes) y con advertencias (amarillas) se pueden exportar.
-            </p>
-          </div>
-          <div class="summary-grid">
-            <article class="score">
-              <div class="score-head">
-                <span id="score">—</span><small>del lote sin errores</small>
-              </div>
-              <div class="track"><i id="score-bar"></i></div>
-              <p id="score-description"></p>
-            </article>
-            <article class="accepted-summary">
-              <span class="summary-label">Listas para exportar</span><strong id="accepted">—</strong
-              ><small>Sin errores bloqueantes</small>
-            </article>
-            <article>
-              <span class="summary-label">Con errores</span
-              ><strong id="rejected" class="error-number">—</strong
-              ><small>Necesitan una corrección</small>
-            </article>
-            <article>
-              <span class="summary-label">Advertencias</span
-              ><strong id="warnings" class="warning-number">—</strong
-              ><small>Conviene revisarlas</small>
-            </article>
-          </div>
-          <div class="findings-overview" aria-labelledby="findings-title">
-            <div class="findings-heading">
-              <h3 id="findings-title">Por dónde empezar</h3>
-              <p id="priority-message">Revisá las filas con errores antes de exportar.</p>
-              <p class="findings-scope">Errores por tipo: una fila puede tener más de uno.</p>
-              <button id="review-priority" class="quiet" type="button">
-                Revisar primero
-                <span aria-hidden="true"
-                  ><svg
-                    class="icon"
-                    width="18"
-                    height="18"
-                    viewBox="0 0 24 24"
-                    aria-hidden="true"
-                    focusable="false"
-                  >
-                    <use href="assets/icons.svg#arrow-down-right"></use></svg
-                ></span>
-              </button>
-            </div>
-            <dl class="findings-types">
-              <div>
-                <dt>Duplicados</dt>
-                <dd id="finding-duplicates">—</dd>
-                <small>Mismo material y centro</small>
-              </div>
-              <div>
-                <dt>Datos faltantes</dt>
-                <dd id="finding-missing">—</dd>
-                <small>Campos obligatorios vacíos</small>
-              </div>
-              <div>
-                <dt>Formatos y valores</dt>
-                <dd id="finding-values">—</dd>
-                <small>Precios, códigos o longitudes</small>
-              </div>
-            </dl>
-          </div>
-          <div class="issue-toolbar">
-            <div class="tabs" role="group" aria-label="Filtrar incidencias">
-              <button data-filter="all" aria-pressed="true">
-                Todas <span id="all-count"></span></button
-              ><button data-filter="error" aria-pressed="false">Errores</button
-              ><button data-filter="warning" aria-pressed="false">Advertencias</button>
-            </div>
-            <label class="search"
-              ><svg viewBox="0 0 20 20" aria-hidden="true">
-                <circle cx="8" cy="8" r="5.5" />
-                <path d="m12 12 5 5" /></svg
-              ><span class="sr-only">Buscar incidencia</span
-              ><input
-                type="search"
-                id="search"
-                placeholder="Buscar en la revisión…"
-                aria-keyshortcuts="/"
-            /></label>
-          </div>
-          <p class="table-hint">
-            Esta lista muestra los problemas, no todas las filas del archivo. Abrí el detalle de una
-            incidencia para corregir la fila; la ayuda explica qué espera cada campo.
-          </p>
-          <div
-            class="table-wrap"
-            tabindex="0"
-            role="region"
-            aria-label="Incidencias del archivo, tabla desplazable"
-          >
-            <table>
-              <thead>
-                <tr>
-                  <th>Fila</th>
-                  <th>Campo / regla</th>
-                  <th>Valor encontrado</th>
-                  <th>Qué revisar</th>
-                  <th>Severidad</th>
-                  <th><span class="sr-only">Acción</span></th>
-                </tr>
-              </thead>
-              <tbody id="issues"></tbody>
-            </table>
-          </div>
-          <div id="empty" class="empty" hidden>
-            <span aria-hidden="true">✓</span>
-            <h3 id="empty-title">Sin incidencias</h3>
-            <p id="empty-text"></p>
-          </div>
-          <div class="pagination">
-            <span id="page-label" role="status" aria-live="polite" aria-atomic="true"></span>
-            <div>
-              <button id="previous" aria-label="Página anterior">
-                <svg
-                  class="icon"
-                  width="18"
-                  height="18"
-                  viewBox="0 0 24 24"
-                  aria-hidden="true"
-                  focusable="false"
-                >
-                  <use href="assets/icons.svg#arrow-left"></use>
-                </svg></button
-              ><button id="next" aria-label="Página siguiente">
-                <svg
-                  class="icon"
-                  width="18"
-                  height="18"
-                  viewBox="0 0 24 24"
-                  aria-hidden="true"
-                  focusable="false"
-                >
-                  <use href="assets/icons.svg#arrow-right"></use>
-                </svg>
-              </button>
-            </div>
-          </div>
-          <div class="export-bar">
-            <div>
-              <span class="eyebrow">03 / RESULTADO</span>
-              <h2 id="export-title">Llevate lo que revisaste.</h2>
-              <p>
-                Descargá las filas sin errores y, si lo necesitás, el informe. Las advertencias no
-                bloquean la salida: revisalas antes de usar los datos.
-              </p>
-            </div>
-            <div>
-              <button id="export-accepted" class="button primary">
-                Filas válidas
-                <span
-                  >CSV
-                  <svg
-                    class="icon"
-                    width="18"
-                    height="18"
-                    viewBox="0 0 24 24"
-                    aria-hidden="true"
-                    focusable="false"
-                  >
-                    <use href="assets/icons.svg#arrow-down"></use></svg
-                ></span></button
-              ><button id="export-issues" class="button">
-                Incidencias
-                <span
-                  >CSV
-                  <svg
-                    class="icon"
-                    width="18"
-                    height="18"
-                    viewBox="0 0 24 24"
-                    aria-hidden="true"
-                    focusable="false"
-                  >
-                    <use href="assets/icons.svg#arrow-down"></use></svg
-                ></span></button
-              ><button id="export-json" class="quiet">
-                Reporte completo JSON
-                <svg
-                  class="icon"
-                  width="18"
-                  height="18"
-                  viewBox="0 0 24 24"
-                  aria-hidden="true"
-                  focusable="false"
-                >
-                  <use href="assets/icons.svg#arrow-down"></use>
-                </svg>
-              </button>
-            </div>
-          </div>
-        </section>
-      </div>
-      <footer>
-        <p>
-          Perfil de demostración con datos ficticios. Inspirado en preparación de materiales para
-          SAP; no se conecta a ese sistema.
-        </p>
-        <a
-          href="https://github.com/EnriqueArielLopez/lote-data-quality#uso-por-consola"
-          target="_blank"
-          rel="noopener"
-          >¿Preferís Python? Mirá la guía
-          <span aria-hidden="true"
-            ><svg
-              class="icon"
-              width="18"
-              height="18"
-              viewBox="0 0 24 24"
-              aria-hidden="true"
-              focusable="false"
-            >
-              <use href="assets/icons.svg#arrow-up-right"></use></svg></span
-        ></a>
-      </footer>
-
-      <details class="video-demo" data-video-demo>
+      <section class="sheet" id="file-preview" aria-label="Planilla"></section>
+      <aside class="review" aria-labelledby="results-title">
+        <div class="tabs" role="group" aria-label="Filtrar avisos">
+          <button type="button" data-filter="all" aria-pressed="true"><span class="pen">Todo</span><span data-total></span></button><button type="button" class="missing" data-filter="missing" aria-pressed="false"><span class="pen">Faltan datos</span><span data-total></span></button><button type="button" class="repeated" data-filter="repeated" aria-pressed="false"><span class="pen">Repetidos</span><span data-total></span></button><button type="button" class="format" data-filter="format" aria-pressed="false"><span class="pen">Mal escritos</span><span data-total></span></button><button type="button" class="look" data-filter="look" aria-pressed="false"><span class="pen">Para revisar</span><span data-total></span></button>
+        </div>
+        <label class="search"><span class="sr-only">Buscar en los avisos</span><input type="search" id="search" placeholder="Buscar material o fila…" aria-keyshortcuts="/" /></label>
+        <ol id="issues"></ol>
+        <div id="empty" class="empty" hidden><h2 id="empty-title"></h2><p id="empty-text"></p></div>
+        <div class="about">
+          <p>Tu archivo no sale de este navegador. Los datos de ejemplo son inventados. Está pensado para preparar materiales antes de cargarlos en SAP, pero no se conecta con SAP.</p>
+          <details class="video-demo" data-video-demo>
         <summary>Ver demo narrada de Lote<small>Español · Subtítulos disponibles</small></summary>
         <video
           controls
@@ -491,31 +92,31 @@
           ><a href="assets/video/demo.mp4" download>Descargar video MP4</a>
         </p>
       </details>
+        </div>
+      </aside>
     </main>
     <dialog id="editor" aria-labelledby="editor-title">
       <div class="dialog-head">
         <div>
-          <p class="eyebrow">CORRECCIÓN EN ESTA SESIÓN</p>
           <h2 id="editor-title"></h2>
         </div>
         <button id="close-editor" aria-label="Cerrar edición">×</button>
       </div>
       <p class="editor-note">
-        El archivo original conserva sus datos. Al guardar, se vuelve a revisar todo el lote; podés
-        deshacer la corrección.
+        Tu archivo original no cambia. Cuando guardás se revisa todo de nuevo, y si te equivocaste
+        podés deshacer.
       </p>
       <form id="editor-form">
         <div id="editor-fields"></div>
         <div class="dialog-actions">
           <button type="button" id="cancel-edit" class="button">Cancelar</button
-          ><button class="button primary">Guardar y volver a validar</button>
+          ><button class="button primary">Guardar</button>
         </div>
       </form>
     </dialog>
     <dialog id="rules-dialog" aria-labelledby="rules-title">
       <div class="dialog-head">
         <div>
-          <p class="eyebrow">PERFIL V1.0.0</p>
           <h2 id="rules-title">Qué se revisa.</h2>
         </div>
         <button id="close-rules" aria-label="Cerrar reglas">×</button>
@@ -534,7 +135,6 @@
     >
       <div class="tutorial-top">
         <div>
-          <p class="eyebrow">GUÍA VISUAL / EJEMPLO FICTICIO</p>
           <h2 id="tutorial-title">Una planilla, paso a paso.</h2>
         </div>
         <button id="tutorial-close" type="button" aria-label="Cerrar tutorial" autofocus>×</button>
@@ -545,7 +145,7 @@
           selección quedan como estaban.
         </p>
         <div class="tutorial-caption" aria-live="polite" aria-atomic="true">
-          <span id="tutorial-step-number" class="eyebrow">PASO 1 / 6</span>
+          <span id="tutorial-step-number">Paso 1 de 6</span>
           <h3 id="tutorial-step-title"></h3>
           <p id="tutorial-step-copy"></p>
         </div>
@@ -554,18 +154,7 @@
       </div>
       <div class="tutorial-footer">
         <div class="tutorial-controls">
-          <button id="tutorial-prev" type="button" class="button" aria-label="Paso anterior">
-            <svg
-              class="icon"
-              width="18"
-              height="18"
-              viewBox="0 0 24 24"
-              aria-hidden="true"
-              focusable="false"
-            >
-              <use href="assets/icons.svg#arrow-left"></use>
-            </svg>
-            Anterior</button
+          <button id="tutorial-prev" type="button" class="button" aria-label="Paso anterior">Anterior</button
           ><button
             id="tutorial-play"
             type="button"
@@ -585,18 +174,7 @@
             </svg>
             Reproducir</button
           ><button id="tutorial-next" type="button" class="button">
-            Siguiente
-            <svg
-              class="icon"
-              width="18"
-              height="18"
-              viewBox="0 0 24 24"
-              aria-hidden="true"
-              focusable="false"
-            >
-              <use href="assets/icons.svg#arrow-right"></use>
-            </svg>
-          </button>
+            Siguiente</button>
         </div>
         <p id="tutorial-playback-hint" class="tutorial-hint">
           La reproducción avanza un paso cada 13 segundos. Podés pausarla o elegir un paso.

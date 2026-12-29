@@ -8,11 +8,11 @@ Revisión de archivos CSV de materiales. Detecta campos vacíos, claves repetida
 
 ## Uso
 
-1. **Archivo:** elegí un CSV o uno de los ejemplos. La vista previa muestra las primeras seis filas; podés abrir cualquiera para consultar o corregir sus datos. La revisión procesa el archivo completo.
+1. **Abrir:** elegí un CSV, soltalo en cualquier parte de la pantalla o usá uno de los ejemplos. La planilla se ve completa, con las celdas con errores resaltadas: un color para cada tipo de problema. Se muestran 200 filas por vez; la revisión procesa el archivo completo.
 2. **Revisar:** consultá las incidencias y abrí una fila para corregirla. Cada cambio vuelve a validar todo el lote. Podés deshacer las últimas 20 correcciones.
 3. **Descargar:** exportá las filas sin errores bloqueantes, las incidencias en CSV o el reporte completo en JSON.
 
-El mapa permite abrir las primeras 48 filas y aclara ese límite cuando corresponde. La lista de incidencias tiene búsqueda, filtros y páginas; no representa todas las filas del archivo. Los indicadores siempre resumen el lote completo.
+La lista de avisos lleva a la celda exacta y tiene búsqueda y filtros; muestra hasta 200 avisos por vez. Cada celda se corrige escribiendo encima, y con cada cambio se revisa la planilla completa. El número de fila abre todos sus campos con la ayuda de cada uno.
 
 **Normalizar espacios y mayúsculas** es opcional. Cada modificación se informa como advertencia. Desactivarla recupera los valores de origen, con las correcciones que hayas guardado. Lote marca todas las apariciones de una clave repetida; no decide cuál conservar.
 
@@ -78,13 +78,13 @@ Códigos de salida: 0 sin errores bloqueantes (puede haber advertencias), 1 con 
 | `rules.json`                         | Perfil compartido por el navegador y Python      |
 | `src/validator.js`, `python/lote.py` | Lectura, reglas y exportación                    |
 | `src/app.js`                         | Revisión, correcciones e historial               |
-| `src/file-preview.js`                | Tabla de muestra con valores tratados como texto |
-| `src/review-flow.js`                 | Navegación entre archivo, revisión y descarga    |
+| `src/sheet.js`                       | Planilla editable, con valores tratados como texto |
+| `src/sound.js`                       | Sonidos generados con Web Audio                  |
 | `src/tutorial.js`                    | Guía independiente de la revisión                |
-| `style.css`, `interface.css`         | Base y presentación de la aplicación             |
+| `lote.css`                            | Presentación de la aplicación                     |
 | `tests/`                             | CSV, reglas y comparación JavaScript/Python      |
 
-La interfaz oscura usa IBM Plex Sans y cifras en IBM Plex Mono, servidas localmente; su licencia SIL OFL está en `assets/`.
+La interfaz usa Onest, servida localmente; su licencia SIL OFL está en `assets/`.
 
 Con Node 22+ y Python 3.10+, sin instalar paquetes:
 
@@ -96,4 +96,3 @@ npm test
 
 GitHub Pages publica `main` después de la revisión y las pruebas. El workflow vigente usa Node 20; su migración requiere un permiso de GitHub que no tiene la credencial de esta sesión.
 
-La portada usa una fotografía de referencia, con sus créditos en [assets/PHOTOS.md](assets/PHOTOS.md). Las imágenes y fuentes se sirven desde el proyecto. Los formularios y las tablas mantienen fondos sin fotografías.
