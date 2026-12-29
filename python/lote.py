@@ -83,7 +83,7 @@ def validate_batch(rows, schema, normalize=False):
     for indexes in keys.values():
         if len(indexes) > 1:
             for index in indexes:
-                issues.append(dict(row=index + 2, field="+".join(schema["unique"]), severity="error", code="DUPLICATE", value=" / ".join(records[index][key] for key in schema["unique"]), message="La combinación material + centro se repite en el lote."))
+                issues.append(dict(row=index + 2, field="+".join(schema["unique"]), severity="error", code="DUPLICATE", value=" / ".join(records[index][key] for key in schema["unique"]), message="Este material ya está cargado para el mismo centro."))
     issues.sort(key=lambda issue: (issue["row"], issue["field"], issue["code"]))
     rejected = {issue["row"] for issue in issues if issue["severity"] == "error"}
     accepted_rows = [record for index, record in enumerate(records) if index + 2 not in rejected]
